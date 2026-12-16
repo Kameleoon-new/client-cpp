@@ -319,14 +319,24 @@ namespace kameleoon
         ffi::client__get_remote_data(inner_, raw_key, detail::completion(callback_state_, std::move(on_done)));
     }
 
-    void KameleoonClient::get_remote_visitor_data(const string &visitor_code, RemoteVisitorDataFilter filter) const
+    void KameleoonClient::get_remote_visitor_data(const string &visitor_code,
+                                                  RemoteVisitorDataFilter filter,
+                                                  FetchPolicy fetch_policy) const
     {
         detail::wait_for<void>([&](Completion<void> on_done)
-                               { get_remote_visitor_data_async(visitor_code, filter, std::move(on_done)); });
+                               { get_remote_visitor_data_async(visitor_code, filter, fetch_policy, std::move(on_done)); });
     }
 
     void KameleoonClient::get_remote_visitor_data_async(const string &visitor_code,
                                                         RemoteVisitorDataFilter filter,
+                                                        Completion<void> on_done) const
+    {
+        get_remote_visitor_data_async(visitor_code, filter, FetchPolicy::always(), std::move(on_done));
+    }
+
+    void KameleoonClient::get_remote_visitor_data_async(const string &visitor_code,
+                                                        RemoteVisitorDataFilter filter,
+                                                        FetchPolicy fetch_policy,
                                                         Completion<void> on_done) const
     {
         ensure_valid();
@@ -334,7 +344,9 @@ namespace kameleoon
         const auto raw_visitor_code = arena.raw(visitor_code);
         const auto raw_filter = detail::to_ffi(filter);
         ffi::client__get_remote_visitor_data(
-            inner_, raw_visitor_code, &raw_filter, detail::completion(callback_state_, std::move(on_done)));
+            inner_, raw_visitor_code, &raw_filter, detail::to_ffi(fetch_policy.kind()),
+            static_cast<uint64_t>(fetch_policy.max_age_value().count()),
+            detail::completion(callback_state_, std::move(on_done)));
     }
 
     void KameleoonClient::get_visitor_warehouse_audience(const string &visitor_code,

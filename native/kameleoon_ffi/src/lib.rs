@@ -41,6 +41,7 @@ pub mod cookie_accessor_ffi;
 pub mod data_ffi;
 pub mod datafile_ffi;
 pub mod events_ffi;
+pub mod fetch_policy_ffi;
 #[cfg(feature = "jni")]
 pub mod jni;
 pub mod logging_ffi;
@@ -57,7 +58,7 @@ pub type StructPtr = *const c_void;
 /// Version of this C ABI. Bumped on every incompatible change to the exported
 /// types or functions; consumers compare it with `ffi__abi_version()` at
 /// runtime to refuse a mismatched shared library instead of corrupting memory.
-pub const FFI_ABI_VERSION: u32 = 1;
+pub const FFI_ABI_VERSION: u32 = 2;
 
 #[no_mangle]
 pub extern "C" fn ffi__abi_version() -> u32 {

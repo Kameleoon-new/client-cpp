@@ -24,6 +24,7 @@
 #include "kameleoon/options.hpp"
 #include "kameleoon/types/datafile.hpp"
 #include "kameleoon/types/feature_flag.hpp"
+#include "kameleoon/types/fetch_policy.hpp"
 #include "kameleoon/types/json_value.hpp"
 #include "kameleoon/types/remote_visitor_data_filter.hpp"
 #include "kameleoon/types/rule.hpp"

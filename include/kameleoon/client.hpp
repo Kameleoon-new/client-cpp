@@ -7,6 +7,7 @@
 #include "kameleoon/events.hpp"
 #include "kameleoon/options.hpp"
 #include "kameleoon/types/datafile.hpp"
+#include "kameleoon/types/fetch_policy.hpp"
 #include "kameleoon/types/remote_visitor_data_filter.hpp"
 #include "kameleoon/types/variation.hpp"
 
@@ -108,12 +109,21 @@ namespace kameleoon
         [[nodiscard]] std::string get_engine_tracking_code(const std::string &visitor_code) const;
         [[nodiscard]] std::string get_remote_data(const std::string &key) const;
         void get_remote_data_async(const std::string &key, Completion<std::string> on_done = {}) const;
+        /// `fetch_policy` allows skipping the request when the visitor's data
+        /// was already fetched. The filter is not taken into account: a call is
+        /// skipped even if the previous fetch used another filter.
         void get_remote_visitor_data(
             const std::string &visitor_code,
-            RemoteVisitorDataFilter filter = {}) const;
+            RemoteVisitorDataFilter filter = {},
+            FetchPolicy fetch_policy = FetchPolicy::always()) const;
         void get_remote_visitor_data_async(
             const std::string &visitor_code,
             RemoteVisitorDataFilter filter = {},
+            Completion<void> on_done = {}) const;
+        void get_remote_visitor_data_async(
+            const std::string &visitor_code,
+            RemoteVisitorDataFilter filter,
+            FetchPolicy fetch_policy,
             Completion<void> on_done = {}) const;
         void get_visitor_warehouse_audience(
             const std::string &visitor_code,
@@ -147,10 +157,11 @@ namespace kameleoon
         }
 
         [[nodiscard]] Awaitable<void> co_get_remote_visitor_data(std::string visitor_code,
-                                                                 RemoteVisitorDataFilter filter = {}) const
+                                                                 RemoteVisitorDataFilter filter = {},
+                                                                 FetchPolicy fetch_policy = FetchPolicy::always()) const
         {
-            return Awaitable<void>([this, visitor_code = std::move(visitor_code), filter](Completion<void> on_done)
-                                   { get_remote_visitor_data_async(visitor_code, filter, std::move(on_done)); });
+            return Awaitable<void>([this, visitor_code = std::move(visitor_code), filter, fetch_policy](Completion<void> on_done)
+                                   { get_remote_visitor_data_async(visitor_code, filter, fetch_policy, std::move(on_done)); });
         }
 
         [[nodiscard]] Awaitable<void> co_get_visitor_warehouse_audience(

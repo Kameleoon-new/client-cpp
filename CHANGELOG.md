@@ -1,6 +1,23 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## 0.8.8 - 2026-12-16
+### Features
+* Reduced the maximum size of a tracking request from 2.5 MB to 2 MB. Visitors whose data does not fit into a request are sent with the next one.
+* Reduced the default configuration refresh interval (`refresh_interval_minutes`) from 60 to 5 minutes.
+* Switched to version 4 of the SDK configuration, where the targeting conditions of a segment form a tree of nested `AND` / `OR` groups.
+* The Cookie targeting condition now supports the "without taking the name into account" operator.
+* Added the `fetch_policy` parameter to [`get_remote_visitor_data`][get_remote_visitor_data], [`get_remote_visitor_data_async`][get_remote_visitor_data] and [`co_get_remote_visitor_data`][get_remote_visitor_data]. It allows skipping the request to the Data API when remote visitor data was already fetched for the visitor. The filter is not taken into account: a call is skipped even if the visitor's previous fetch used another filter. Available policies:
+  - `FetchPolicy::always()` (default): fetches on every call, as before.
+  - `FetchPolicy::per_session()`: fetches once per visitor session.
+  - `FetchPolicy::max_age(...)`: fetches only if the previous fetch is older than the given duration.
+### Bug fixes
+* Fixed an issue where an excluded targeting condition was met when its type was unknown to the SDK or its parameters were invalid (for example, an operator unknown to the SDK). Such a condition is now never met.
+* Fixed an issue where an excluded targeting condition was met when the SDK could not evaluate it. This applies to a condition with an invalid value (for example, an invalid regular expression), and to a condition that refers to a segment or a feature flag that cannot itself be evaluated. Such a condition is now not met when the value or the reference is needed for the visitor.
+* Fixed an issue where the Browser condition with a version without a minor part (for example, `100`) was never met. Such a version is now compared as `100.0`.
+* Fixed an issue where adding the mapping identifier custom data again reset the state of the visitor already linked to the user ID. Such a visitor is now kept.
+* Fixed an issue where [`get_datafile`][get_datafile] could keep returning the previous data file until the next update when it was called while an update was being applied.
+
 ## 0.8.7 - 2026-11-23
 ### Features
 * Added the "greater than or equal to" (`>=`) and "less than or equal to" (`<=`) operators to the following targeting conditions:

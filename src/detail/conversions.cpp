@@ -179,6 +179,20 @@ namespace kameleoon::detail
         };
     }
 
+    ffi::FfiFetchPolicy to_ffi(FetchPolicy::Kind kind)
+    {
+        switch (kind)
+        {
+        case FetchPolicy::Kind::PerSession:
+            return ffi::PerSession;
+        case FetchPolicy::Kind::MaxAge:
+            return ffi::MaxAge;
+        case FetchPolicy::Kind::Always:
+            break;
+        }
+        return ffi::Always;
+    }
+
     ffi::FfiKameleoonClientConfig to_ffi(InputArena &arena, const KameleoonClientConfig &config)
     {
         return ffi::FfiKameleoonClientConfig{

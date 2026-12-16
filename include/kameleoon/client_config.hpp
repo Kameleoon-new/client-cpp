@@ -10,7 +10,7 @@ namespace kameleoon
     {
         std::string client_id;
         std::string client_secret;
-        uint32_t refresh_interval_minutes = 60;
+        uint32_t refresh_interval_minutes = 5;
         uint32_t session_duration_minutes = 30;
         uint32_t default_timeout_millis = 10'000;
         uint32_t tracking_interval_millis = 1'000;

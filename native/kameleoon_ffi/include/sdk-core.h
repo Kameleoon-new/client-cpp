@@ -8,7 +8,7 @@
  * types or functions; consumers compare it with `ffi__abi_version()` at
  * runtime to refuse a mismatched shared library instead of corrupting memory.
  */
-#define FFI_ABI_VERSION 1
+#define FFI_ABI_VERSION 2
 
 /**
  * `FfiCustomData::id` of a custom data identified by `name`; the core resolves
@@ -39,6 +39,12 @@ typedef enum FfiOperatingSystemType {
   Android,
   WindowsPhone,
 } FfiOperatingSystemType;
+
+typedef enum FfiFetchPolicy {
+  Always,
+  PerSession,
+  MaxAge,
+} FfiFetchPolicy;
 
 typedef enum FfiRequestType {
   DataFile,
@@ -624,11 +630,14 @@ bool client__get_engine_tracking_code(StructPtr client,
 void client__get_remote_data(StructPtr client, struct BorrowedStr key, struct FfiBytesCallback cb);
 
 /**
- * `filter` may be `NULL` to use the default filter.
+ * `filter` may be `NULL` to use the default filter. `max_age_millis` is used
+ * only by `FfiFetchPolicy::MaxAge`.
  */
 void client__get_remote_visitor_data(StructPtr client,
                                      struct BorrowedStr visitor_code,
                                      const struct FfiRemoteVisitorDataFilter *filter,
+                                     enum FfiFetchPolicy fetch_policy,
+                                     uint64_t max_age_millis,
                                      struct FfiVoidCallback cb);
 
 void client__get_visitor_warehouse_audience(StructPtr client,

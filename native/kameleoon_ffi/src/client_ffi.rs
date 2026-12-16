@@ -8,6 +8,7 @@ use crate::{
     cookie_accessor_ffi::FfiCookieAccessor,
     data_ffi::{custom_data_ffi::FfiCustomData, FfiData},
     datafile_ffi::FfiDataFile,
+    fetch_policy_ffi::FfiFetchPolicy,
     raw_str_ffi::{BorrowedStr, OwnedStr},
     remote_visitor_data_filter_ffi::FfiRemoteVisitorDataFilter,
     result_ffi::{with_borrowed_error, write_result, write_result_value, FfiError},
@@ -220,18 +221,22 @@ pub extern "C" fn client__get_remote_data(client: StructPtr, key: BorrowedStr, c
     });
 }
 
-/// `filter` may be `NULL` to use the default filter.
+/// `filter` may be `NULL` to use the default filter. `max_age_millis` is used
+/// only by `FfiFetchPolicy::MaxAge`.
 #[no_mangle]
 pub extern "C" fn client__get_remote_visitor_data(
     client: StructPtr,
     visitor_code: BorrowedStr,
     filter: *const FfiRemoteVisitorDataFilter,
+    fetch_policy: FfiFetchPolicy,
+    max_age_millis: u64,
     cb: FfiVoidCallback,
 ) {
     let client = <&CoreKameleoonClient>::from_raw(client);
     // SAFETY: `filter` is null or points to a valid filter for the duration of the call.
     let filter = unsafe { filter.as_ref() }.map(|filter| (*filter).into());
-    client.get_remote_visitor_data(visitor_code.into(), filter, move |result| {
+    let fetch_policy = fetch_policy.into_core(max_age_millis);
+    client.get_remote_visitor_data(visitor_code.into(), filter, fetch_policy, move |result| {
         with_borrowed_error(&result, |_, error| cb.call(error))
     });
 }
