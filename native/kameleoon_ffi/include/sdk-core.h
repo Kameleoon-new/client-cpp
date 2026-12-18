@@ -25,11 +25,29 @@ typedef enum FfiBrowserType {
   Other,
 } FfiBrowserType;
 
+typedef enum FfiDataFileUpdateSource {
+  Polling,
+  Streaming,
+} FfiDataFileUpdateSource;
+
 typedef enum FfiDeviceType {
   Phone,
   Tablet,
   Desktop,
 } FfiDeviceType;
+
+typedef enum FfiFetchPolicy {
+  Always,
+  PerSession,
+  MaxAge,
+} FfiFetchPolicy;
+
+typedef enum FfiHttpRequestFailureReason {
+  HttpStatus,
+  Error,
+  Cancelled,
+  NoFailure,
+} FfiHttpRequestFailureReason;
 
 typedef enum FfiOperatingSystemType {
   Windows,
@@ -40,12 +58,6 @@ typedef enum FfiOperatingSystemType {
   WindowsPhone,
 } FfiOperatingSystemType;
 
-typedef enum FfiFetchPolicy {
-  Always,
-  PerSession,
-  MaxAge,
-} FfiFetchPolicy;
-
 typedef enum FfiRequestType {
   DataFile,
   Tracking,
@@ -53,18 +65,6 @@ typedef enum FfiRequestType {
   RemoteData,
   AccessToken,
 } FfiRequestType;
-
-typedef enum FfiHttpRequestFailureReason {
-  HttpStatus,
-  Error,
-  Cancelled,
-  NoFailure,
-} FfiHttpRequestFailureReason;
-
-typedef enum FfiDataFileUpdateSource {
-  Polling,
-  Streaming,
-} FfiDataFileUpdateSource;
 
 typedef const char *StrPtr;
 
@@ -225,9 +225,9 @@ typedef struct FfiApplicationVersion {
 } FfiApplicationVersion;
 
 enum FfiData_Tag
-#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+#ifdef __cplusplus
   : uint32_t
-#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
  {
   Browser,
   Conversion,
@@ -242,11 +242,7 @@ enum FfiData_Tag
   ApplicationVersion,
 };
 #ifndef __cplusplus
-#if __STDC_VERSION__ >= 202311L
-typedef enum FfiData_Tag FfiData_Tag;
-#else
 typedef uint32_t FfiData_Tag;
-#endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
 typedef struct FfiData {
@@ -294,9 +290,9 @@ typedef struct FfiArray_FfiData {
 } FfiArray_FfiData;
 
 enum FfiJsonValue_Tag
-#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+#ifdef __cplusplus
   : uint32_t
-#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
  {
   Boolean,
   Number,
@@ -306,11 +302,7 @@ enum FfiJsonValue_Tag
   CSS,
 };
 #ifndef __cplusplus
-#if __STDC_VERSION__ >= 202311L
-typedef enum FfiJsonValue_Tag FfiJsonValue_Tag;
-#else
 typedef uint32_t FfiJsonValue_Tag;
-#endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
 typedef struct FfiJsonValue {

@@ -1,6 +1,20 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## 0.8.9 - 2026-12-18
+
+### Features
+
+- The SDK now uses a prebuilt Core library, so a Rust toolchain is no longer needed to build an application. The library is downloaded from the GitHub release of the SDK when CMake configures the project, and is verified against a SHA-256 checksum shipped with the SDK. A library is provided for the following platforms:
+  - Linux x86_64 with glibc 2.17 or later (`x86_64-unknown-linux-gnu`).
+  - Linux arm64 with glibc 2.17 or later (`aarch64-unknown-linux-gnu`).
+  - Linux x86_64 with musl, for example Alpine (`x86_64-unknown-linux-musl`).
+  - Linux arm64 with musl, for example Alpine (`aarch64-unknown-linux-musl`).
+  - macOS 11 or later on Apple Silicon (`aarch64-apple-darwin`).
+  - macOS 11 or later on Intel (`x86_64-apple-darwin`).
+- On other platforms the Core is compiled from source as before. To compile it from source on any platform, pass `-DKAMELEOON_BUILD_FROM_SOURCE=ON` to CMake or set the `KAMELEOON_BUILD_FROM_SOURCE=true` environment variable.
+- When the library can't be downloaded on a supported platform, for example without access to `github.com`, the Core is compiled from source if a Rust toolchain is installed. Without one the configuration fails with an error. To avoid the download, pass `-DKAMELEOON_BUILD_FROM_SOURCE=ON` or provide the downloaded library in the directory given by `-DKAMELEOON_PREBUILT_DIR`.
+
 ## 0.8.8 - 2026-12-16
 ### Features
 * Reduced the maximum size of a tracking request from 2.5 MB to 2 MB. Visitors whose data does not fit into a request are sent with the next one.

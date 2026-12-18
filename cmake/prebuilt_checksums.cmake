@@ -1,0 +1,7 @@
+# Generated at release: SHA-256 of the prebuilt Core library of each platform.
+set(KAMELEOON_PREBUILT_SHA256_aarch64-apple-darwin "fb2f95dd5b60221a1a8e582bbce7d141c6c1d7d28ae9ef35e29282b6c33caccd")
+set(KAMELEOON_PREBUILT_SHA256_aarch64-unknown-linux-gnu "78f3ef4935fbd9e5129599168c36d5673f39fd4c44d046ddad8199323d22e10c")
+set(KAMELEOON_PREBUILT_SHA256_aarch64-unknown-linux-musl "84278e495964f91d4342098592fad35aef11d1df41a0e19604e6f5a01d801aac")
+set(KAMELEOON_PREBUILT_SHA256_x86_64-apple-darwin "8f39d200a06aecc2769c844bee2ab69073951b82d399d34f87afd4d3de6be750")
+set(KAMELEOON_PREBUILT_SHA256_x86_64-unknown-linux-gnu "2a3369b023f37d3a7ad38be81553e3d34c9560c4546a8bc109ff35adb3eba1f9")
+set(KAMELEOON_PREBUILT_SHA256_x86_64-unknown-linux-musl "a35d5b9bd14b9ee02310c607ea7c7cafe9da442dc38f51be188753345e4823f7")

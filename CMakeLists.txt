@@ -42,11 +42,23 @@ unset(_kameleoon_cpp_is_top_level)
 unset(_kameleoon_cpp_tests_default)
 unset(_kameleoon_cpp_examples_default)
 
-# How the Rust FFI library is obtained. Empty KAMELEOON_FFI_LIBRARY (the
-# default, and what consumers get) builds it from source with cargo; the
-# repository's own scripts pass a library built by `cargo build -p kameleoon-ffi`.
+# How the Rust FFI library is obtained. With an empty KAMELEOON_FFI_LIBRARY
+# (the default, and what consumers get) a release downloads the static library
+# published for the platform and falls back to building it from source with
+# cargo; this repository always builds it. The repository's own scripts pass a
+# library built by `cargo build -p kameleoon-ffi`.
 set(KAMELEOON_FFI_LIBRARY "" CACHE FILEPATH
-    "Prebuilt kameleoon_ffi shared library; leave empty to build the FFI from source")
+    "kameleoon_ffi shared library to link; leave empty to download or build the FFI")
+option(KAMELEOON_BUILD_FROM_SOURCE
+    "Build the FFI from source even where a prebuilt library is published" OFF)
+# The environment variable of the same name asks for the same. It is not
+# stored in the cache: it counts each time CMake configures.
+set(_kameleoon_build_from_source "${KAMELEOON_BUILD_FROM_SOURCE}")
+if("$ENV{KAMELEOON_BUILD_FROM_SOURCE}" MATCHES "^(1|true)$")
+    set(_kameleoon_build_from_source ON)
+endif()
+set(KAMELEOON_PREBUILT_DIR "" CACHE PATH
+    "Folder holding the archive of the prebuilt FFI library, used instead of downloading it")
 set(KAMELEOON_FFI_IMPLIB "" CACHE FILEPATH
     "Import library of a prebuilt kameleoon_ffi.dll (Windows only)")
 set(KAMELEOON_FFI_HEADER "" CACHE FILEPATH
@@ -91,7 +103,126 @@ target_include_directories(kameleoon_cpp_client
 # Either way the result is a `kameleoon_ffi` target that kameleoon_cpp_client
 # links PUBLIC, so consumers only ever name Kameleoon::CppClient.
 
+# Where a release publishes the prebuilt libraries, and their checksums: the
+# file is generated into the published package by scripts/cpp/package.sh and
+# is absent from the repository, which therefore builds from source.
+set(_kameleoon_releases_url "https://github.com/Kameleoon-new/client-cpp/releases/download")
+set(_kameleoon_prebuilt_checksums "${CMAKE_CURRENT_SOURCE_DIR}/cmake/prebuilt_checksums.cmake")
+
+# Sets `out` to the Rust target triple of the platform being built for, or to
+# an empty string when no library can have been published for it.
+function(_kameleoon_platform_target out)
+    set(${out} "" PARENT_SCOPE)
+    # The compiler names a 64-bit machine for a 32-bit build (-m32, x32) too.
+    if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+        return()
+    endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        set(_archs "${CMAKE_OSX_ARCHITECTURES}")
+        if(NOT _archs)
+            set(_archs "${CMAKE_SYSTEM_PROCESSOR}")
+        endif()
+        # A universal binary would need the library of each architecture.
+        list(LENGTH _archs _count)
+        if(NOT _count EQUAL 1)
+            return()
+        endif()
+        if(_archs STREQUAL "arm64")
+            set(${out} "aarch64-apple-darwin" PARENT_SCOPE)
+        elseif(_archs STREQUAL "x86_64")
+            set(${out} "x86_64-apple-darwin" PARENT_SCOPE)
+        endif()
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # The compiler names the C library it links against:
+        # x86_64-linux-gnu, x86_64-redhat-linux, aarch64-alpine-linux-musl.
+        set(_machine "${CMAKE_CXX_COMPILER_TARGET}")
+        if(NOT _machine)
+            execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -dumpmachine
+                OUTPUT_VARIABLE _machine OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        endif()
+        if(NOT _machine MATCHES "^(x86_64|aarch64)-(.*-)?linux")
+            return()
+        endif()
+        set(_arch "${CMAKE_MATCH_1}")
+        if(_machine MATCHES "android|uclibc")
+            return()
+        elseif(_machine MATCHES "musl")
+            set(${out} "${_arch}-unknown-linux-musl" PARENT_SCOPE)
+        else()
+            set(${out} "${_arch}-unknown-linux-gnu" PARENT_SCOPE)
+        endif()
+    endif()
+endfunction()
+
+# Looks for cargo where rustup installs it as well.
+macro(_kameleoon_find_cargo)
+    find_program(KAMELEOON_CARGO cargo
+        HINTS "$ENV{CARGO_HOME}/bin" "$ENV{HOME}/.cargo/bin" "$ENV{USERPROFILE}/.cargo/bin")
+endmacro()
+
+set(_kameleoon_prebuilt_target "")
+if(NOT KAMELEOON_FFI_LIBRARY AND NOT _kameleoon_build_from_source
+        AND EXISTS "${_kameleoon_prebuilt_checksums}")
+    include("${_kameleoon_prebuilt_checksums}")
+    _kameleoon_platform_target(_kameleoon_prebuilt_target)
+    if(NOT DEFINED KAMELEOON_PREBUILT_SHA256_${_kameleoon_prebuilt_target})
+        message(STATUS "Kameleoon: no prebuilt Core library for this platform, building it from source")
+        set(_kameleoon_prebuilt_target "")
+    endif()
+endif()
+
+# The archive of the library: libkameleoon_ffi.a and the system libraries it
+# is linked with.
+if(_kameleoon_prebuilt_target)
+    set(_kameleoon_prebuilt_sha256 "${KAMELEOON_PREBUILT_SHA256_${_kameleoon_prebuilt_target}}")
+    set(_kameleoon_prebuilt_name "libkameleoon_ffi-v${PROJECT_VERSION}-${_kameleoon_prebuilt_target}.tar.gz")
+    set(_kameleoon_prebuilt_dir "${CMAKE_CURRENT_BINARY_DIR}/prebuilt")
+    set(_kameleoon_prebuilt_help
+        "Pass -DKAMELEOON_BUILD_FROM_SOURCE=ON to build the Core from source (needs a Rust toolchain), "
+        "or -DKAMELEOON_PREBUILT_DIR=/folder/holding/${_kameleoon_prebuilt_name}.")
+
+    if(KAMELEOON_PREBUILT_DIR)
+        set(_kameleoon_prebuilt_archive "${KAMELEOON_PREBUILT_DIR}/${_kameleoon_prebuilt_name}")
+        if(NOT EXISTS "${_kameleoon_prebuilt_archive}")
+            message(FATAL_ERROR "${_kameleoon_prebuilt_archive} not found (KAMELEOON_PREBUILT_DIR).")
+        endif()
+    else()
+        set(_kameleoon_prebuilt_archive "${_kameleoon_prebuilt_dir}/${_kameleoon_prebuilt_name}")
+        set(_kameleoon_prebuilt_found "")
+        if(EXISTS "${_kameleoon_prebuilt_archive}")
+            file(SHA256 "${_kameleoon_prebuilt_archive}" _kameleoon_prebuilt_found)
+        endif()
+        if(NOT _kameleoon_prebuilt_found STREQUAL _kameleoon_prebuilt_sha256)
+            set(_kameleoon_prebuilt_url "${_kameleoon_releases_url}/${PROJECT_VERSION}/${_kameleoon_prebuilt_name}")
+            message(STATUS "Kameleoon: downloading ${_kameleoon_prebuilt_url}")
+            # A connection which opens and then sends nothing would be waited
+            # for without end. A slow download is not cut off by this.
+            file(DOWNLOAD "${_kameleoon_prebuilt_url}" "${_kameleoon_prebuilt_archive}"
+                STATUS _kameleoon_prebuilt_status TLS_VERIFY ON INACTIVITY_TIMEOUT 60)
+            list(GET _kameleoon_prebuilt_status 0 _kameleoon_prebuilt_code)
+            if(NOT _kameleoon_prebuilt_code EQUAL 0)
+                list(GET _kameleoon_prebuilt_status 1 _kameleoon_prebuilt_reason)
+                file(REMOVE "${_kameleoon_prebuilt_archive}")
+                set(_kameleoon_prebuilt_failure
+                    "The prebuilt Kameleoon Core library can't be downloaded from ${_kameleoon_prebuilt_url}: "
+                    "${_kameleoon_prebuilt_reason}.")
+                # A machine which has Rust goes on without the download. Only
+                # a failed download does: a library with a wrong checksum is
+                # never worked around.
+                _kameleoon_find_cargo()
+                if(NOT KAMELEOON_CARGO)
+                    message(FATAL_ERROR ${_kameleoon_prebuilt_failure} " " ${_kameleoon_prebuilt_help})
+                endif()
+                message(WARNING ${_kameleoon_prebuilt_failure} " Building the Core from source instead. "
+                    "Pass -DKAMELEOON_BUILD_FROM_SOURCE=ON to skip the download.")
+                set(_kameleoon_prebuilt_target "")
+            endif()
+        endif()
+    endif()
+endif()
+
 if(KAMELEOON_FFI_LIBRARY)
+    set(KAMELEOON_FFI_ORIGIN "library" CACHE INTERNAL "How the FFI library was obtained")
     # Prebuilt shared library (cdylib produced by `cargo build -p kameleoon-ffi`).
     set(_kameleoon_ffi_is_shared ON)
     add_library(kameleoon_ffi SHARED IMPORTED GLOBAL)
@@ -119,7 +250,36 @@ if(KAMELEOON_FFI_LIBRARY)
         endif()
         set_target_properties(kameleoon_ffi PROPERTIES IMPORTED_IMPLIB "${KAMELEOON_FFI_IMPLIB}")
     endif()
+elseif(_kameleoon_prebuilt_target)
+    # The static library a release publishes for this platform.
+    set(KAMELEOON_FFI_ORIGIN "prebuilt-${_kameleoon_prebuilt_target}" CACHE INTERNAL "How the FFI library was obtained")
+    set(_kameleoon_ffi_is_shared OFF)
+
+    file(SHA256 "${_kameleoon_prebuilt_archive}" _kameleoon_prebuilt_found)
+    if(NOT _kameleoon_prebuilt_found STREQUAL _kameleoon_prebuilt_sha256)
+        message(FATAL_ERROR
+            "${_kameleoon_prebuilt_archive} is not the library published with this release: its SHA-256 is "
+            "${_kameleoon_prebuilt_found}, expected ${_kameleoon_prebuilt_sha256}. " ${_kameleoon_prebuilt_help})
+    endif()
+
+    # Unpacked once per archive, so configuring again does not relink the
+    # consumer. link-libs.txt is the last file of the archive: it is there
+    # only when unpacking finished.
+    set(_kameleoon_prebuilt_unpacked "${_kameleoon_prebuilt_dir}/${_kameleoon_prebuilt_sha256}")
+    if(NOT EXISTS "${_kameleoon_prebuilt_unpacked}/link-libs.txt")
+        file(REMOVE_RECURSE "${_kameleoon_prebuilt_unpacked}")
+        file(ARCHIVE_EXTRACT INPUT "${_kameleoon_prebuilt_archive}" DESTINATION "${_kameleoon_prebuilt_unpacked}")
+    endif()
+
+    add_library(kameleoon_ffi STATIC IMPORTED GLOBAL)
+    set_target_properties(kameleoon_ffi PROPERTIES
+        IMPORTED_LOCATION "${_kameleoon_prebuilt_unpacked}/libkameleoon_ffi.a")
+    # One linker item per line, as rustc named them when the library was built.
+    file(STRINGS "${_kameleoon_prebuilt_unpacked}/link-libs.txt" _kameleoon_prebuilt_link_libs)
+    set_property(TARGET kameleoon_ffi PROPERTY INTERFACE_LINK_LIBRARIES "${_kameleoon_prebuilt_link_libs}")
+    message(STATUS "Kameleoon: using the prebuilt Core library for ${_kameleoon_prebuilt_target}")
 else()
+    set(KAMELEOON_FFI_ORIGIN "source" CACHE INTERNAL "How the FFI library was obtained")
     # Build from source: cargo compiles native/kameleoon_ffi as a static
     # library that is linked into the consumer's binary, so nothing has to be
     # deployed next to it. Corrosion drives cargo from CMake and adds the
@@ -127,12 +287,12 @@ else()
     # list never has to be maintained here).
     set(_kameleoon_ffi_is_shared OFF)
 
-    find_program(KAMELEOON_CARGO cargo
-        HINTS "$ENV{CARGO_HOME}/bin" "$ENV{HOME}/.cargo/bin" "$ENV{USERPROFILE}/.cargo/bin")
+    _kameleoon_find_cargo()
     if(NOT KAMELEOON_CARGO)
         message(FATAL_ERROR
-            "cargo not found: building the Kameleoon FFI from source needs a Rust toolchain "
-            "(https://rustup.rs). Alternatively pass -DKAMELEOON_FFI_LIBRARY=/path/to/libkameleoon_ffi "
+            "cargo not found: no prebuilt Kameleoon Core library is used for this build, and building "
+            "it from source needs a Rust toolchain (https://rustup.rs). "
+            "Alternatively pass -DKAMELEOON_FFI_LIBRARY=/path/to/libkameleoon_ffi "
             "and -DKAMELEOON_FFI_HEADER=/path/to/sdk-core.h to use a prebuilt library.")
     endif()
 
@@ -170,6 +330,13 @@ else()
         PROFILE "${KAMELEOON_FFI_PROFILE}"
         ${_kameleoon_ffi_locked}
     )
+
+    # Corrosion knows the system libraries of the Rust standard library only.
+    # On macOS the TLS code of the Core also reads the certificate store of
+    # the system through these frameworks.
+    if(APPLE)
+        target_link_libraries(kameleoon_ffi INTERFACE "-framework Security" "-framework CoreFoundation")
+    endif()
 endif()
 
 target_link_libraries(kameleoon_cpp_client PUBLIC kameleoon_ffi Threads::Threads)
